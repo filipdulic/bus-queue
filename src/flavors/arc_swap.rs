@@ -1,3 +1,13 @@
+//! Lock-free flavor backed by [`arc_swap::ArcSwapOption`].
+//!
+//! Publishing stores a new `Arc<T>` into the slot and drops the previously held one, reading
+//! clones the currently held `Arc`. Neither operation takes a lock, so a publisher never blocks
+//! a subscriber and a subscriber never blocks a publisher, which makes this the better choice
+//! under contention.
+//!
+//! Enabled by the `arcswap` Cargo feature (on by default). This module exports the usual flavor
+//! items: `Slot`, `bounded`, `async_bounded`, and the `Publisher`, `Subscriber`,
+//! `AsyncPublisher` and `AsyncSubscriber` type aliases.
 #![allow(dead_code)]
 use crate::{SwapSlot, async_publisher, async_subscriber, publisher, subscriber};
 use arc_swap::ArcSwapOption;

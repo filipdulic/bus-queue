@@ -12,9 +12,9 @@
 //!  * Bounded - Constant size of memory used, max is **sizeof(MsgObject)*(queue_size + sub_cnt + 1)**.
 //!    This is an edge-case where each subscriber is holding a ref to an object while the publisher
 //!    has published a full length of queue in the mean time.
-//!  * Non-Blocking - The queue never blocks the publisher, slow subscribers miss data proportinal to
+//!  * Non-Blocking - The queue never blocks the publisher, slow subscribers miss data proportional to
 //!    their speed.
-//!  * Pub-Sub - Every Subscriber that can keep up with the Publisher will recieve all the data the
+//!  * Pub-Sub - Every Subscriber that can keep up with the Publisher will receive all the data the
 //!    Publisher publishes.
 //!  * **channel** - a raw Pub/Sub channel implementation without the thread synchronisation and futures logic.
 //!  * **bus** - an async Pub/Sub queue with **futures::sink::Sink** and **futures::stream::Stream** traits.
@@ -36,6 +36,74 @@
 //! will continue to **unwrap** the results returned from this module,
 //! instigating a propagation of failure among threads if one unexpectedly dies.
 //!
+//!
+//! ## Feature Flags
+//!
+//! The flavors described below are gated behind Cargo features. Both of them are enabled by default:
+//!
+//! | Feature | Default | Enables | Additional dependency |
+//! |---|---|---|---|
+//! | `arcswap` | yes | `bus_queue::flavors::arc_swap` | [`arc-swap`](https://crates.io/crates/arc-swap) |
+//! | `rwlock` | yes | `bus_queue::flavors::rw_lock` | none, uses `std::sync::RwLock` |
+//!
+//! To pull in only the flavor you need, turn the defaults off:
+//!
+//! ```toml
+//! [dependencies]
+//! bus_queue = { version = "0.5", default-features = false, features = ["arcswap"] }
+//! ```
+//!
+//! At least one flavor feature has to be enabled: the queue itself is generic over `SwapSlot`, so
+//! with no flavor enabled there is no slot implementation to instantiate it with.
+//!
+//! ## Flavors
+//!
+//! A flavor is the strategy used to hand a published message over to the subscribers, that is, an
+//! implementation of the `SwapSlot` trait. Every flavor module exports the same set of items:
+//!
+//!  * `bounded(size)` -> `(Publisher<T>, Subscriber<T>)`, the raw, synchronous channel.
+//!  * `async_bounded(size)` -> `(AsyncPublisher<T>, AsyncSubscriber<T>)`, the channel implementing
+//!    `futures::sink::Sink` and `futures::stream::Stream`.
+//!  * The type aliases `Publisher<T>`, `Subscriber<T>`, `AsyncPublisher<T>`, `AsyncSubscriber<T>` and
+//!    `Slot<T>`, with the slot type of that flavor already filled in.
+//!
+//! | Flavor | Module | Feature | Slot implementation |
+//! |---|---|---|---|
+//! | arc-swap | `bus_queue::flavors::arc_swap` | `arcswap` | `arc_swap::ArcSwapOption<T>`, lock-free store and load |
+//! | rw-lock | `bus_queue::flavors::rw_lock` | `rwlock` | `std::sync::RwLock<Option<Arc<T>>>`, readers take a lock |
+//!
+//! The flavors are interchangeable, so switching one for the other does not change the rest of the code:
+//!
+//! ```rust
+//! use bus_queue::flavors::{arc_swap, rw_lock};
+//!
+//! let (tx, rx) = arc_swap::bounded::<i32>(10);
+//! tx.broadcast(1).unwrap();
+//! let received: Vec<i32> = rx.map(|x| *x).collect();
+//! assert_eq!(received, vec![1]);
+//!
+//! let (tx, rx) = rw_lock::bounded::<i32>(10);
+//! tx.broadcast(2).unwrap();
+//! let received: Vec<i32> = rx.map(|x| *x).collect();
+//! assert_eq!(received, vec![2]);
+//! ```
+//!
+//! ## Default Exports
+//!
+//! The crate root re-exports the parts that do not depend on the flavor:
+//!
+//! | Item | Description |
+//! |---|---|
+//! | `bounded::<T, S>(size)` | creates a `(Publisher<T, S>, Subscriber<T, S>)` pair |
+//! | `async_bounded::<T, S>(size)` | creates an `(AsyncPublisher<T, S>, AsyncSubscriber<T, S>)` pair |
+//! | `Publisher<T, S>`, `Subscriber<T, S>` | raw channel ends, generic over the slot type |
+//! | `AsyncPublisher<T, S>`, `AsyncSubscriber<T, S>` | async channel ends, generic over the slot type |
+//! | `RingBuffer<T, S>` | the bounded ring buffer shared by all ends |
+//! | `SwapSlot<T>` | the trait a flavor implements |
+//! | `AtomicCounter` | the atomic read index used by the ends |
+//!
+//! The generic constructors at the root are mostly useful when writing a flavor of your own:
+//! implement `SwapSlot<T>` (the `store`, `load` and `none` methods) and pass it as `S`.
 //!
 //! # Examples
 //!
