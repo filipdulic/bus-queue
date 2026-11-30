@@ -1,3 +1,12 @@
+//! Flavor backed by [`std::sync::RwLock`], with no additional dependencies.
+//!
+//! Publishing takes the write lock and replaces the held `Option<Arc<T>>`, reading takes the
+//! read lock and clones the current `Arc`. Picking this flavor keeps `arc-swap` out of the
+//! dependency tree, at the cost of subscribers briefly serializing on the lock.
+//!
+//! Enabled by the `rwlock` Cargo feature (on by default). This module exports the usual flavor
+//! items: `Slot`, `bounded`, `async_bounded`, and the `Publisher`, `Subscriber`,
+//! `AsyncPublisher` and `AsyncSubscriber` type aliases.
 #![allow(dead_code)]
 use crate::{SwapSlot, async_publisher, async_subscriber, publisher, subscriber};
 use std::sync::{Arc, RwLock};
