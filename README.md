@@ -14,7 +14,7 @@
    has published a full length of queue in the mean time.
  * Non-Blocking - The queue never blocks the publisher, slow subscribers miss data proportinal to
    their speed.
- * Pub-Sub - Every Subscriber that can keep up with the Publisher will recieve all the data the
+ * Pub-Sub - Every Subscriber that can keep up with the Publisher will receive all the data the
    Publisher publishes.
  * **channel** - a raw Pub/Sub channel implementation without the thread synchronisation and futures logic.
  * **bus** - an async Pub/Sub queue with **futures::sink::Sink** and **futures::stream::Stream** traits.
